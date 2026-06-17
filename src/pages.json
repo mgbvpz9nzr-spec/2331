@@ -1,0 +1,61 @@
+{
+  "pages": [
+    {
+      "path": "pages/login/index",
+      "style": { "navigationBarTitleText": "医生登录", "navigationStyle": "custom" }
+    },
+    {
+      "path": "pages/workbench/index",
+      "style": { "navigationBarTitleText": "工作台", "navigationStyle": "custom" }
+    },
+    {
+      "path": "pages/patients/index",
+      "style": { "navigationBarTitleText": "患者", "navigationStyle": "custom" }
+    },
+    {
+      "path": "pages/patient-detail/index",
+      "style": { "navigationBarTitleText": "患者详情", "navigationStyle": "custom" }
+    },
+    {
+      "path": "pages/ai/index",
+      "style": { "navigationBarTitleText": "AI助手", "navigationStyle": "custom" }
+    },
+    {
+      "path": "pages/content/index",
+      "style": { "navigationBarTitleText": "运营", "navigationStyle": "custom" }
+    },
+    {
+      "path": "pages/messages/index",
+      "style": { "navigationBarTitleText": "消息", "navigationStyle": "custom" }
+    },
+    {
+      "path": "pages/profile/index",
+      "style": { "navigationBarTitleText": "我的", "navigationStyle": "custom" }
+    }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "",
+    "navigationBarBackgroundColor": "#ffffff",
+    "backgroundColor": "#f6f8fb"
+  },
+  "tabBar": {
+    "color": "#8a94a6",
+    "selectedColor": "#0f766e",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "white",
+    "list": [
+      { "pagePath": "pages/workbench/index", "text": "工作台", "iconPath": "static/tabbar/workbench-normal.png", "selectedIconPath": "static/tabbar/workbench-selected.png" },
+      { "pagePath": "pages/patients/index", "text": "患者", "iconPath": "static/tabbar/patients-normal.png", "selectedIconPath": "static/tabbar/patients-selected.png" },
+      { "pagePath": "pages/ai/index", "text": "AI", "iconPath": "static/tabbar/ai-normal.png", "selectedIconPath": "static/tabbar/ai-selected.png" },
+      { "pagePath": "pages/content/index", "text": "运营", "iconPath": "static/tabbar/content-normal.png", "selectedIconPath": "static/tabbar/content-selected.png" },
+      { "pagePath": "pages/messages/index", "text": "消息", "iconPath": "static/tabbar/messages-normal.png", "selectedIconPath": "static/tabbar/messages-selected.png" }
+    ]
+  },
+  "easycom": {
+    "autoscan": true,
+    "custom": {
+      "^u-(.*)": "@/components/u-$1/u-$1.vue"
+    }
+  }
+}
