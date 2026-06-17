@@ -2,33 +2,56 @@
   <view class="page">
     <view class="topbar">
       <view>
-        <text class="topbar__title">消息</text>
-        <text class="topbar__sub">患者提醒、系统通知和疗程反馈</text>
+        <text class="topbar__title">工作台消息</text>
       </view>
-      <text class="pill">{{ unread }} 未读</text>
     </view>
 
-    <view class="message-list">
-      <view v-for="item in messages" :key="item.id" :class="['message-card', 'card', !item.read ? 'message-card--unread' : '']" @click="markRead(item)">
-        <view class="message-head">
-          <text class="message-title">{{ item.title }}</text>
-          <text v-if="!item.read" class="dot"></text>
-        </view>
-        <text class="message-content">{{ item.content }}</text>
-        <text class="muted">{{ String(item.createdAt || "").slice(0, 16) }}</text>
+    <!-- 过滤器面板 -->
+    <view class="msg-filters card">
+      <view :class="['mf-item', filterMode === 'all' ? 'active' : '']" @click="filterMode = 'all'">全部消息</view>
+      <view :class="['mf-item', filterMode === 'unread' ? 'active' : '']" @click="filterMode = 'unread'">
+        未处理 
+        <text v-if="unread > 0" class="badge">{{ unread }}</text>
       </view>
-      <view v-if="!messages.length" class="empty card">暂无消息</view>
+    </view>
+
+    <view class="msg-list">
+      <view v-for="item in filteredMessages" :key="item.id" 
+            :class="['msg-card', 'card', !item.read ? 'unread' : '']" 
+            @click="markRead(item)">
+        <view class="mc-flag" v-if="!item.read"></view>
+        <view class="mc-content">
+          <view class="mc-header">
+            <text class="mc-title">{{ item.title }}</text>
+            <text class="mc-date">{{ String(item.createdAt || "").slice(0, 16) }}</text>
+          </view>
+          <text class="mc-body">{{ item.content }}</text>
+        </view>
+      </view>
+      
+      <view v-if="!filteredMessages.length" class="empty-state card">
+        <text class="es-icon">✉️</text>
+        <text class="es-text">暂无此类消息档案</text>
+      </view>
     </view>
   </view>
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { ref, computed } from "vue";
 import { onShow, onPullDownRefresh } from "@dcloudio/uni-app";
 import { getMessages, readMessage, type MessageItem } from "@/api/clinic";
 
 const messages = ref<MessageItem[]>([]);
 const unread = ref(0);
+const filterMode = ref<"all" | "unread">("all");
+
+const filteredMessages = computed(() => {
+  if (filterMode.value === "unread") {
+    return messages.value.filter(m => !m.read);
+  }
+  return messages.value;
+});
 
 onShow(load);
 onPullDownRefresh(async () => {
@@ -51,49 +74,92 @@ async function markRead(item: MessageItem) {
 </script>
 
 <style lang="scss" scoped>
-.message-list {
-  display: grid;
-  gap: 16rpx;
-}
-
-.message-card {
-  padding: 26rpx;
-}
-
-.message-card--unread {
-  border-color: rgba(15, 118, 110, 0.35);
-}
-
-.message-head {
+.msg-filters {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  background: #f1f5f9;
+  padding: 8rpx;
+  gap: 8rpx;
+  margin-bottom: 24rpx;
+}
+
+.mf-item {
+  flex: 1;
+  text-align: center;
+  padding: 16rpx 0;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #64748b;
+  border-radius: 8rpx;
+  position: relative;
+}
+
+.mf-item.active {
+  background: #fff;
+  color: #0f766e;
+  box-shadow: 0 2rpx 8rpx rgba(0,0,0,0.05);
+}
+
+.badge {
+  background: #ef4444;
+  color: #fff;
+  font-size: 20rpx;
+  padding: 2rpx 10rpx;
+  border-radius: 20rpx;
+  position: relative;
+  top: -2rpx;
+  margin-left: 4rpx;
+}
+
+.msg-list {
+  display: flex;
+  flex-direction: column;
   gap: 16rpx;
 }
 
-.message-title {
-  color: #17202a;
-  font-size: 30rpx;
-  font-weight: 900;
+.msg-card {
+  padding: 0;
+  display: flex;
+  overflow: hidden;
+  position: relative;
 }
 
-.dot {
-  width: 16rpx;
-  height: 16rpx;
-  border-radius: 50%;
+.mc-flag {
+  width: 8rpx;
   background: #0f766e;
+  flex-shrink: 0;
 }
 
-.message-content {
-  display: block;
-  margin: 12rpx 0;
-  color: #344054;
-  font-size: 25rpx;
+.mc-content {
+  padding: 24rpx;
+  flex: 1;
 }
 
-.empty {
-  padding: 46rpx;
-  color: #697586;
-  text-align: center;
+.msg-card.unread .mc-content {
+  background: #f0fdfa;
 }
+
+.mc-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12rpx;
+}
+
+.mc-title { font-weight: 700; color: #1e293b; font-size: 30rpx; }
+.msg-card.unread .mc-title { color: #0f766e; }
+
+.mc-date { font-size: 24rpx; color: #94a3b8; }
+.mc-body { font-size: 28rpx; color: #475569; line-height: 1.5; display: block; }
+
+.empty-state {
+  padding: 60rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16rpx;
+}
+
+.es-icon { font-size: 64rpx; }
+.es-text { color: #94a3b8; font-size: 28rpx; }
 </style>

@@ -2,182 +2,165 @@
   <view class="page">
     <view class="topbar">
       <view>
-        <text class="topbar__title">AI 医生助手</text>
-        <text class="topbar__sub">治疗方案与医学问答集中处理</text>
+        <text class="topbar__title">AI 智能辅助系统</text>
+        <text class="topbar__sub">知识库与病案分析引擎</text>
       </view>
-      <text class="pill">{{ mergedAttachments.length }}/6 资料</text>
+      <text class="pill pill--primary">已挂载资料 {{ mergedAttachments.length }}/6</text>
     </view>
 
-    <view class="mode card">
-      <button :class="['mode-btn', mode === 'plan' ? 'mode-btn--active' : '']" @click="mode = 'plan'">治疗方案</button>
-      <button :class="['mode-btn', mode === 'qa' ? 'mode-btn--active' : '']" @click="mode = 'qa'">医学问答</button>
-    </view>
-
-    <view class="hero card">
-      <view>
-        <text class="hero__title">{{ mode === "plan" ? "生成 1-3 套治疗方案" : "结合图片与报告进行问答" }}</text>
-        <text class="hero__sub">
-          {{ mode === "plan" ? "先选患者，再补充病情和资料，系统会生成多套可审核方案。" : "输入问题后，可附加宫颈图片、PDF 报告和可选患者上下文。" }}
-        </text>
+    <!-- 工作模式切换 -->
+    <view class="mode-switch card">
+      <view class="ms-inner">
+        <view :class="['ms-item', mode === 'plan' ? 'active' : '']" @click="mode = 'plan'">方案推演</view>
+        <view :class="['ms-item', mode === 'qa' ? 'active' : '']" @click="mode = 'qa'">循证问答</view>
       </view>
     </view>
 
+    <!-- 关联患者表单 -->
     <view class="section">
       <view class="section-title">
-        <text>患者上下文</text>
-        <text v-if="selectedPatient" class="muted action-link" @click="clearPatient">清空</text>
+        <text>病案上下文关联</text>
+        <text v-if="selectedPatient" class="action-btn-text" @click="clearPatient">断开关联</text>
       </view>
-      <view class="context-card card">
+      <view class="form-wrapper card">
         <picker :range="patientNames" @change="selectPatient">
-          <view class="picker-line">{{ selectedPatient ? `${selectedPatient.name} · ${selectedPatient.phone || "未留手机号"}` : "选择患者（问答可选，治疗方案必选）" }}</view>
+          <view class="patient-selector">
+            <text class="ps-label">当前挂载:</text>
+            <text class="ps-value">{{ selectedPatient ? `${selectedPatient.name} [ID:${selectedPatient.id.slice(-4)}]` : "未关联 (点击选择)" }}</text>
+          </view>
         </picker>
-        <text v-if="selectedPatient?.summary" class="context-summary">{{ selectedPatient.summary }}</text>
+        <view v-if="selectedPatient?.summary" class="patient-digest">
+          <text class="digest-title">病案摘要:</text>
+          <text>{{ selectedPatient.summary }}</text>
+        </view>
       </view>
     </view>
 
+    <!-- 输入区 -->
     <view class="section">
       <view class="section-title">
-        <text>{{ mode === "plan" ? "病情补充" : "医学问题" }}</text>
+        <text>{{ mode === "plan" ? "临床指征补充" : "临床提问" }}</text>
       </view>
-      <view class="composer card">
+      <view class="card">
         <textarea
           v-if="mode === 'plan'"
           v-model="planInput"
-          class="textarea"
-          placeholder="输入病情、报告摘要、医生关注点。"
+          class="textarea sys-textarea"
+          placeholder="请输入详细的临床观察指征、报告关键值及关注焦点..."
         />
         <textarea
           v-else
           v-model="question"
-          class="textarea"
-          placeholder="输入医学问题，例如上传这份报告后更适合哪种复查路径？"
+          class="textarea sys-textarea"
+          placeholder="例: 基于已传报告，该患者是否符合XX微创指征？"
         />
       </view>
     </view>
 
+    <!-- 核心重构：资料上传专区 -->
     <view class="section">
-      <view class="section-title">
-        <text>资料上传与历史文件</text>
-      </view>
-      <view class="source-card card">
-        <view class="source-actions">
-          <button class="btn-secondary source-btn" :disabled="loading || mergedAttachments.length >= MAX_ATTACHMENTS" @click="chooseLocalImages">本地图片</button>
-          <button class="btn-secondary source-btn" :disabled="loading || mergedAttachments.length >= MAX_ATTACHMENTS" @click="chooseLocalReports">本地报告单</button>
+      <view class="section-title">影像与检验报告源</view>
+      
+      <view class="upload-zone card">
+        <!-- 拖拽上传风格面板 -->
+        <view class="upload-droparea" @click="chooseLocalImages">
+          <view class="upload-icon">📄</view>
+          <view class="upload-text">点击上传本地影像及报告单</view>
+          <view class="upload-sub">支持 jpg / png / pdf，上限 6 份</view>
+        </view>
+        <button class="btn-secondary alt-upload" :disabled="loading || mergedAttachments.length >= MAX_ATTACHMENTS" @click="chooseLocalReports">
+          选择 PDF 文件
+        </button>
+
+        <!-- 已选文件清单 -->
+        <view v-if="mergedAttachments.length" class="attachment-list">
+          <view class="al-header">已挂载附件库</view>
+          <view v-for="item in localAttachments" :key="item.url" class="al-item">
+            <text class="al-type">本地</text>
+            <text class="al-name">{{ item.name }}</text>
+            <text class="al-remove" @click="removeLocalAttachment(item.url)">×</text>
+          </view>
+          <view v-for="item in historyFiles.filter((file) => selectedHistoryUrls.includes(file.url))" :key="item.id" class="al-item">
+            <text class="al-type">系统</text>
+            <text class="al-name">{{ item.name }}</text>
+            <text class="al-remove" @click="toggleHistoryFile(item)">×</text>
+          </view>
         </view>
 
-        <view v-if="mergedAttachments.length" class="chip-list">
-          <view v-for="item in localAttachments" :key="item.url" class="chip">
-            <view>
-              <text class="chip__title">{{ item.name }}</text>
-              <text class="chip__sub">本地上传 · {{ fileTypeLabel(item.type) }}</text>
-            </view>
-            <text class="chip__remove" @click="removeLocalAttachment(item.url)">移除</text>
-          </view>
-          <view
-            v-for="item in historyFiles.filter((file) => selectedHistoryUrls.includes(file.url))"
-            :key="item.id"
-            class="chip"
-          >
-            <view>
-              <text class="chip__title">{{ item.name }}</text>
-              <text class="chip__sub">{{ authorRoleLabel(item.authorRole) }} · {{ fileTypeLabel(item.type) }}</text>
-            </view>
-            <text class="chip__remove" @click="toggleHistoryFile(item)">移除</text>
-          </view>
-        </view>
-
-        <view class="history-box">
-          <view class="history-box__head">
-            <text class="history-box__title">历史文件直接选择</text>
-            <text class="muted">{{ selectedPatient ? "自动识别患者与医生记录中的图片/PDF" : "先选患者后可直接勾选历史文件" }}</text>
-          </view>
-          <view v-if="selectedPatient && historyLoading" class="state-inline">正在读取历史文件...</view>
-          <view v-else-if="selectedPatient && historyFiles.length" class="history-list">
+        <!-- 历史病历选取库 -->
+        <view class="history-vault">
+          <view class="vault-header">关联历史病历提取库</view>
+          <view v-if="selectedPatient && historyLoading" class="vault-state">索引读取中...</view>
+          <view v-else-if="selectedPatient && historyFiles.length" class="vault-grid">
             <view
               v-for="item in historyFiles"
               :key="item.id"
-              :class="['history-item', selectedHistoryUrls.includes(item.url) ? 'history-item--active' : '']"
+              :class="['vault-item', selectedHistoryUrls.includes(item.url) ? 'selected' : '']"
               @click="toggleHistoryFile(item)"
             >
-              <view class="history-item__row">
-                <text class="history-item__name">{{ item.name }}</text>
-                <text class="pill pill--blue">{{ authorRoleLabel(item.authorRole) }}</text>
+              <view class="vi-top">
+                <text class="vi-ext">{{ fileTypeLabel(item.type) }}</text>
+                <text class="vi-role">{{ authorRoleLabel(item.authorRole) }}</text>
               </view>
-              <text class="history-item__meta">{{ fileTypeLabel(item.type) }} · {{ formatDate(item.createdAt) }} · {{ item.authorName || "未知记录人" }}</text>
-              <text v-if="item.content" class="history-item__desc">{{ item.content }}</text>
+              <text class="vi-name">{{ item.name }}</text>
+              <text class="vi-date">{{ formatDate(item.createdAt) }}</text>
             </view>
           </view>
-          <view v-else class="state-inline">{{ selectedPatient ? "暂无可直接选择的历史图片或报告单" : "未选择患者" }}</view>
+          <view v-else class="vault-state">{{ selectedPatient ? "暂无可提取数字附件" : "请先挂载患者病案" }}</view>
         </view>
       </view>
     </view>
 
-    <view class="section">
-      <button class="btn-primary action-btn" :loading="loading" @click="mode === 'plan' ? submitPlan() : submitQa()">
-        {{ mode === "plan" ? "生成 1-3 套治疗方案" : "开始医学问答" }}
+    <!-- 提交与结果区域 -->
+    <view class="section safe-bottom">
+      <button class="btn-primary" :loading="loading" @click="mode === 'plan' ? submitPlan() : submitQa()">
+        {{ mode === "plan" ? "启动 AI 方案推演" : "向知识库提问" }}
       </button>
     </view>
 
+    <!-- 方案结果 -->
     <view v-if="mode === 'plan' && planResult" class="section">
-      <view class="result-card card">
-        <text class="result-title">治疗方案草稿</text>
-        <text class="result-summary">{{ planResult.summary }}</text>
+      <view class="card result-panel">
+        <view class="rp-header">推演结果呈现</view>
+        <text class="rp-summary">{{ planResult.summary }}</text>
 
-        <view v-if="planResult.assessment?.length" class="result-block">
-          <text class="result-block__title">评估重点</text>
-          <text v-for="(item, index) in planResult.assessment" :key="`assessment-${index}`" class="result-line">• {{ item }}</text>
+        <view v-if="planResult.assessment?.length" class="rp-block">
+          <view class="rp-btitle">评估基准点</view>
+          <text v-for="(item, index) in planResult.assessment" :key="`assessment-${index}`" class="rp-li">- {{ item }}</text>
         </view>
 
-        <view v-if="planResult.planOptions?.length" class="option-stack">
-          <view v-for="(option, index) in planResult.planOptions" :key="`${option.title}-${index}`" class="option-card">
-            <view class="option-card__head">
-              <view>
-                <text class="option-card__title">{{ option.title }}</text>
-                <text class="option-card__fit">{{ option.suitableFor }}</text>
-              </view>
-              <text class="pill">{{ index + 1 }}/{{ planResult.planOptions.length }}</text>
+        <view class="rp-options" v-if="planResult.planOptions?.length">
+          <view v-for="(option, index) in planResult.planOptions" :key="`${option.title}-${index}`" class="option-box">
+            <view class="ob-head">
+              <text class="ob-title">方案 {{ index + 1 }}: {{ option.title }}</text>
+              <text class="ob-fit">适用: {{ option.suitableFor }}</text>
             </view>
-            <text class="option-card__summary">{{ option.summary }}</text>
-            <view class="option-card__section">
-              <text class="option-card__label">核心建议</text>
-              <text
-                v-for="(recommendation, recommendationIndex) in option.treatmentRecommendations || []"
-                :key="`${option.title}-recommendation-${recommendationIndex}`"
-                class="result-line"
-              >
-                {{ recommendation.title }}：{{ recommendation.detail }}
+            <text class="ob-summary">{{ option.summary }}</text>
+            
+            <view class="ob-sub">
+              <text class="sub-label">核心对策:</text>
+              <text v-for="(rec, ri) in option.treatmentRecommendations || []" :key="ri" class="rp-li">
+                <text class="strong">{{ rec.title }}</text>: {{ rec.detail }}
               </text>
-            </view>
-            <view v-if="option.followUpPlan?.length" class="option-card__section">
-              <text class="option-card__label">复查随访</text>
-              <text v-for="(item, itemIndex) in option.followUpPlan" :key="`${option.title}-follow-${itemIndex}`" class="result-line">• {{ item }}</text>
-            </view>
-            <view v-if="option.cautions?.length" class="option-card__section">
-              <text class="option-card__label">注意事项</text>
-              <text v-for="(item, itemIndex) in option.cautions" :key="`${option.title}-warn-${itemIndex}`" class="result-line result-line--warn">• {{ item }}</text>
             </view>
           </view>
         </view>
 
-        <view v-if="planResult.missingInformation?.length" class="result-block">
-          <text class="result-block__title">仍需补充</text>
-          <text v-for="(item, index) in planResult.missingInformation" :key="`missing-${index}`" class="result-line">• {{ item }}</text>
-        </view>
-
-        <view v-if="planResult.redFlags?.length" class="result-block">
-          <text class="result-block__title">红旗风险</text>
-          <text v-for="(item, index) in planResult.redFlags" :key="`red-${index}`" class="result-line result-line--warn">• {{ item }}</text>
+        <view v-if="planResult.redFlags?.length" class="rp-block danger">
+          <view class="rp-btitle">红旗预警</view>
+          <text v-for="(item, index) in planResult.redFlags" :key="`red-${index}`" class="rp-li">! {{ item }}</text>
         </view>
       </view>
     </view>
 
+    <!-- 问答结果 -->
     <view v-if="mode === 'qa' && answer" class="section">
-      <view class="result-card card">
-        <view class="result-card__head">
-          <text class="result-title">问答结果</text>
-          <text class="pill">{{ qaCitationCount }} 条内部依据</text>
+      <view class="card result-panel">
+        <view class="rp-header">
+          <text>循证反馈</text>
+          <text class="pill">{{ qaCitationCount }} 处引证</text>
         </view>
-        <text class="result-summary">{{ answer }}</text>
+        <text class="rp-summary" style="white-space: pre-wrap;">{{ answer }}</text>
       </view>
     </view>
   </view>
@@ -230,13 +213,13 @@ onShow(async () => {
 
 function fileTypeLabel(type?: string) {
   if (!type) return "文件";
-  if (type.startsWith("image/")) return "图片";
-  if (type === "application/pdf") return "PDF 报告";
+  if (type.startsWith("image/")) return "影像";
+  if (type === "application/pdf") return "PDF";
   return type;
 }
 
 function authorRoleLabel(role?: string) {
-  return role === "PATIENT" ? "患者记录" : "医生记录";
+  return role === "PATIENT" ? "自述" : "医嘱";
 }
 
 function formatDate(value?: string) {
@@ -253,7 +236,7 @@ async function loadHistoryFiles(patientId: string) {
   } catch (error: any) {
     historyFiles.value = [];
     selectedHistoryUrls.value = [];
-    uni.showToast({ title: error?.message || "历史文件读取失败", icon: "none" });
+    uni.showToast({ title: error?.message || "提取失败", icon: "none" });
   } finally {
     historyLoading.value = false;
   }
@@ -272,41 +255,26 @@ function clearPatient() {
   selectedHistoryUrls.value = [];
 }
 
-function remainingSlots() {
-  return MAX_ATTACHMENTS - mergedAttachments.value.length;
-}
+function remainingSlots() { return MAX_ATTACHMENTS - mergedAttachments.value.length; }
 
 async function chooseLocalImages() {
   const remain = remainingSlots();
-  if (remain <= 0) {
-    uni.showToast({ title: `最多选择 ${MAX_ATTACHMENTS} 份资料`, icon: "none" });
-    return;
-  }
+  if (remain <= 0) return uni.showToast({ title: `已达限额`, icon: "none" });
   uni.chooseImage({
     count: Math.min(3, remain),
     success: async (result: any) => {
       try {
-        for (const path of result.tempFilePaths || []) {
-          localAttachments.value.push(await uploadFile(path));
-        }
-      } catch (error: any) {
-        uni.showToast({ title: error?.message || "图片上传失败", icon: "none" });
-      }
+        for (const path of result.tempFilePaths || []) localAttachments.value.push(await uploadFile(path));
+      } catch (error: any) { uni.showToast({ title: error?.message || "上传失败", icon: "none" }); }
     },
   });
 }
 
 function chooseLocalReports() {
   const remain = remainingSlots();
-  if (remain <= 0) {
-    uni.showToast({ title: `最多选择 ${MAX_ATTACHMENTS} 份资料`, icon: "none" });
-    return;
-  }
+  if (remain <= 0) return uni.showToast({ title: `已达限额`, icon: "none" });
   const chooser = (uni as any).chooseMessageFile;
-  if (typeof chooser !== "function") {
-    uni.showToast({ title: "当前环境不支持选择报告文件", icon: "none" });
-    return;
-  }
+  if (typeof chooser !== "function") return uni.showToast({ title: "环境不支持", icon: "none" });
   chooser({
     count: Math.min(3, remain),
     type: "file",
@@ -315,19 +283,14 @@ function chooseLocalReports() {
       try {
         for (const file of result.tempFiles || []) {
           const filePath = file.path || file.tempFilePath;
-          if (!filePath) continue;
-          localAttachments.value.push(await uploadFile(filePath, file.name));
+          if (filePath) localAttachments.value.push(await uploadFile(filePath, file.name));
         }
-      } catch (error: any) {
-        uni.showToast({ title: error?.message || "报告上传失败", icon: "none" });
-      }
+      } catch (error: any) { uni.showToast({ title: error?.message || "上传失败", icon: "none" }); }
     },
   });
 }
 
-function removeLocalAttachment(url: string) {
-  localAttachments.value = localAttachments.value.filter((item) => item.url !== url);
-}
+function removeLocalAttachment(url: string) { localAttachments.value = localAttachments.value.filter((item) => item.url !== url); }
 
 function toggleHistoryFile(item: RecordAttachmentItem) {
   const active = selectedHistoryUrls.value.includes(item.url);
@@ -335,244 +298,217 @@ function toggleHistoryFile(item: RecordAttachmentItem) {
     selectedHistoryUrls.value = selectedHistoryUrls.value.filter((url) => url !== item.url);
     return;
   }
-  if (mergedAttachments.value.length >= MAX_ATTACHMENTS) {
-    uni.showToast({ title: `最多选择 ${MAX_ATTACHMENTS} 份资料`, icon: "none" });
-    return;
-  }
+  if (mergedAttachments.value.length >= MAX_ATTACHMENTS) return uni.showToast({ title: `已达限额`, icon: "none" });
   selectedHistoryUrls.value = [...selectedHistoryUrls.value, item.url];
 }
 
 async function submitPlan() {
-  if (!selectedPatient.value) {
-    uni.showToast({ title: "治疗方案需要先选择患者", icon: "none" });
-    return;
-  }
-  if (!planInput.value.trim() && !mergedAttachments.value.length) {
-    uni.showToast({ title: "请填写病情或添加资料", icon: "none" });
-    return;
-  }
+  if (!selectedPatient.value) return uni.showToast({ title: "需关联患者", icon: "none" });
+  if (!planInput.value.trim() && !mergedAttachments.value.length) return uni.showToast({ title: "输入为空", icon: "none" });
   loading.value = true;
   answer.value = "";
   planResult.value = null;
   try {
-    const res = await generateTreatmentPlan({
-      patientId: selectedPatient.value.id,
-      inputText: planInput.value,
-      attachments: mergedAttachments.value,
-    });
+    const res = await generateTreatmentPlan({ patientId: selectedPatient.value.id, inputText: planInput.value, attachments: mergedAttachments.value });
     planResult.value = res.plan?.draft || null;
-  } catch (error: any) {
-    uni.showToast({ title: error?.message || "方案生成失败", icon: "none" });
-  } finally {
-    loading.value = false;
-  }
+  } catch (error: any) { uni.showToast({ title: error?.message || "执行中断", icon: "none" }); }
+  finally { loading.value = false; }
 }
 
 async function submitQa() {
-  if (!question.value.trim()) {
-    uni.showToast({ title: "请输入医学问题", icon: "none" });
-    return;
-  }
+  if (!question.value.trim()) return uni.showToast({ title: "无提问参数", icon: "none" });
   loading.value = true;
   answer.value = "";
   qaCitationCount.value = 0;
   planResult.value = null;
   try {
-    const res = await askMedicalQa({
-      question: question.value,
-      patientId: selectedPatient.value?.id,
-      attachments: mergedAttachments.value,
-    });
+    const res = await askMedicalQa({ question: question.value, patientId: selectedPatient.value?.id, attachments: mergedAttachments.value });
     answer.value = res.answer;
     qaCitationCount.value = res.citations?.length ?? 0;
-  } catch (error: any) {
-    uni.showToast({ title: error?.message || "问答失败", icon: "none" });
-  } finally {
-    loading.value = false;
-  }
+  } catch (error: any) { uni.showToast({ title: error?.message || "执行中断", icon: "none" }); }
+  finally { loading.value = false; }
 }
 </script>
 
 <style lang="scss" scoped>
-.mode {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 10rpx;
+.mode-switch {
   padding: 10rpx;
+  background: #fff;
 }
 
-.mode-btn {
-  min-height: 72rpx;
-  color: #697586;
-  font-weight: 900;
+.ms-inner {
+  display: flex;
+  background: #f1f5f9;
+  border-radius: 8rpx;
+  overflow: hidden;
+  border: 1rpx solid #e2e8f0;
 }
 
-.mode-btn--active {
+.ms-item {
+  flex: 1;
+  text-align: center;
+  padding: 20rpx 0;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #64748b;
+  transition: all 0.2s;
+}
+
+.ms-item.active {
   background: #0f766e;
   color: #fff;
 }
 
-.hero,
-.context-card,
-.composer,
-.source-card,
-.result-card {
-  padding: 24rpx;
-}
-
-.hero__title,
-.result-title,
-.section-title text:first-child,
-.history-box__title {
-  color: #17202a;
-  font-size: 30rpx;
-  font-weight: 900;
-}
-
-.hero__sub,
-.context-summary,
-.chip__sub,
-.history-item__meta,
-.history-item__desc,
-.result-summary,
-.result-line,
-.option-card__fit,
-.option-card__summary,
-.state-inline {
-  color: #697586;
+.action-btn-text {
   font-size: 24rpx;
-  white-space: pre-wrap;
+  color: #0f766e;
+  text-decoration: underline;
 }
 
-.hero {
-  display: grid;
-  gap: 10rpx;
-  margin-top: 18rpx;
-}
-
-.section {
-  margin-top: 22rpx;
-}
-
-.section-title {
+.form-wrapper { padding: 24rpx; }
+.patient-selector {
+  background: #f8fafc;
+  border: 1rpx solid #e2e8f0;
+  padding: 20rpx;
+  border-radius: 8rpx;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12rpx;
+  gap: 12rpx;
 }
-
-.action-link {
+.ps-label { color: #64748b; font-size: 26rpx;}
+.ps-value { color: #1e293b; font-weight: 700; font-size: 28rpx; }
+.patient-digest {
+  margin-top: 16rpx;
+  padding: 16rpx;
+  background: #fffbeb;
+  border: 1rpx dashed #fcd34d;
   font-size: 24rpx;
+  color: #451a03;
+  border-radius: 6rpx;
+}
+.digest-title { font-weight: bold; margin-right: 8rpx; }
+
+.sys-textarea {
+  border: none;
+  background: #fff;
+  border-radius: 12rpx;
 }
 
-.picker-line {
-  min-height: 84rpx;
-  border: 1rpx solid rgba(15, 118, 110, 0.1);
-  border-radius: 20rpx;
-  background: #fbfcfd;
-  padding: 22rpx;
-  color: #17202a;
+/* 上传专区重构 */
+.upload-zone {
+  padding: 24rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
 }
 
-.textarea {
-  width: 100%;
-  min-height: 180rpx;
-  padding: 18rpx 20rpx;
-  border-radius: 20rpx;
-  background: #f8fbfb;
-  color: #17202a;
+.upload-droparea {
+  border: 3rpx dashed #cbd5e1;
+  border-radius: 12rpx;
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40rpx 20rpx;
+  transition: background 0.2s;
+}
+
+.upload-droparea:active { background: #f1f5f9; }
+
+.upload-icon { font-size: 64rpx; color: #94a3b8; margin-bottom: 12rpx; }
+.upload-text { font-size: 28rpx; font-weight: 700; color: #334155; margin-bottom: 8rpx; }
+.upload-sub { font-size: 22rpx; color: #94a3b8; }
+
+.alt-upload {
+  height: 64rpx;
   font-size: 26rpx;
 }
 
-.source-card,
-.history-box,
-.option-stack,
-.result-block {
-  display: grid;
-  gap: 14rpx;
+.attachment-list {
+  background: #f0fdfa;
+  border: 1rpx solid #ccfbf1;
+  border-radius: 8rpx;
+  padding: 16rpx;
+  margin-top: 8rpx;
 }
+.al-header { font-size: 24rpx; font-weight: bold; color: #115e59; margin-bottom: 12rpx; border-bottom: 1rpx solid #ccfbf1; padding-bottom: 8rpx; }
+.al-item {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  padding: 8rpx 0;
+  font-size: 24rpx;
+}
+.al-type { background: #115e59; color: #fff; padding: 2rpx 8rpx; border-radius: 4rpx; font-size: 20rpx;}
+.al-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #334155;}
+.al-remove { color: #ef4444; font-size: 36rpx; font-weight: bold; padding: 0 12rpx;}
 
-.source-actions {
+.history-vault {
+  margin-top: 20rpx;
+  border-top: 1rpx dashed #e2e8f0;
+  padding-top: 20rpx;
+}
+.vault-header { font-size: 26rpx; font-weight: bold; color: #334155; margin-bottom: 16rpx; }
+.vault-state { font-size: 24rpx; color: #94a3b8; text-align: center; padding: 20rpx; }
+
+.vault-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 12rpx;
 }
 
-.source-btn,
-.action-btn {
-  min-height: 84rpx;
-}
-
-.chip-list,
-.history-list {
-  display: grid;
-  gap: 12rpx;
-}
-
-.chip,
-.history-item,
-.option-card {
-  display: grid;
-  gap: 8rpx;
-  padding: 18rpx 20rpx;
-  border-radius: 18rpx;
-  background: #f8fbfb;
-}
-
-.chip {
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 16rpx;
-}
-
-.chip__title,
-.history-item__name,
-.option-card__title,
-.result-block__title,
-.option-card__label {
-  color: #17202a;
-  font-weight: 800;
-}
-
-.chip__remove {
-  color: #b42318;
-  font-size: 24rpx;
-}
-
-.history-item--active {
-  outline: 2rpx solid rgba(15, 118, 110, 0.22);
-  background: #eef8f6;
-}
-
-.history-item__row,
-.option-card__head,
-.result-card__head {
+.vault-item {
+  border: 1rpx solid #e2e8f0;
+  border-radius: 8rpx;
+  padding: 16rpx;
+  background: #fff;
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 14rpx;
-}
-
-.option-stack {
-  margin-top: 6rpx;
-}
-
-.option-card__section {
-  display: grid;
+  flex-direction: column;
   gap: 8rpx;
 }
+.vault-item.selected {
+  border-color: #0f766e;
+  background: #f0fdfa;
+}
+.vi-top { display: flex; justify-content: space-between; }
+.vi-ext { background: #e2e8f0; font-size: 20rpx; padding: 2rpx 6rpx; border-radius: 4rpx; color: #475569;}
+.vi-role { font-size: 20rpx; color: #0284c7; }
+.vi-name { font-size: 24rpx; font-weight: 600; color: #1e293b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vi-date { font-size: 20rpx; color: #94a3b8; }
 
-.result-summary {
-  margin-top: 10rpx;
-  color: #344054;
-  line-height: 1.8;
+.result-panel {
+  padding: 30rpx;
 }
 
-.result-line {
-  line-height: 1.7;
+.rp-header {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #115e59;
+  border-bottom: 2rpx solid #e2e8f0;
+  padding-bottom: 16rpx;
+  margin-bottom: 16rpx;
+  display: flex;
+  justify-content: space-between;
 }
 
-.result-line--warn {
-  color: #b42318;
+.rp-summary { font-size: 28rpx; color: #334155; line-height: 1.6; display: block; margin-bottom: 24rpx;}
+.rp-block { background: #f8fafc; padding: 20rpx; border-radius: 8rpx; margin-bottom: 24rpx;}
+.rp-block.danger { background: #fef2f2; border: 1rpx solid #fecaca; }
+.rp-btitle { font-weight: bold; color: #475569; margin-bottom: 12rpx; font-size: 26rpx; }
+.rp-block.danger .rp-btitle { color: #dc2626; }
+.rp-li { display: block; font-size: 26rpx; color: #334155; line-height: 1.5; margin-bottom: 8rpx;}
+
+.option-box {
+  border: 1rpx solid #e2e8f0;
+  border-radius: 8rpx;
+  padding: 20rpx;
+  margin-bottom: 16rpx;
 }
+.ob-head { display: flex; flex-direction: column; gap: 8rpx; margin-bottom: 12rpx; border-bottom: 1px dashed #e2e8f0; padding-bottom: 12rpx;}
+.ob-title { font-weight: 700; font-size: 28rpx; color: #0f766e; }
+.ob-fit { font-size: 24rpx; color: #64748b; }
+.ob-summary { font-size: 26rpx; color: #334155; display: block; margin-bottom: 12rpx;}
+.ob-sub { background: #f1f5f9; padding: 12rpx; border-radius: 6rpx; }
+.sub-label { font-size: 24rpx; font-weight: bold; color: #475569; display: block; margin-bottom: 8rpx;}
+.strong { font-weight: bold; }
 </style>

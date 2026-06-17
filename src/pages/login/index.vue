@@ -1,28 +1,33 @@
 <template>
   <view class="login-page">
-    <view class="login-hero">
-      <view>
-        <text class="login-kicker">QingSongYu Clinic</text>
-        <text class="login-title">医生移动工作台</text>
-        <text class="login-sub">患者、疗程、随访和医学问答，集中处理。</text>
-      </view>
-      <view class="hero-badge">
-        <text>今日</text>
-        <strong>门店协作</strong>
-      </view>
+    <view class="login-header">
+      <text class="brand-text">QingSongYu Clinic System</text>
+      <text class="system-title">医疗工作台</text>
+      <text class="system-subtitle">专业版 v1.0</text>
     </view>
 
-    <view class="login-card card">
+    <view class="login-panel card">
+      <view class="panel-title">系统登录</view>
       <view class="form-field">
-        <text class="form-label">手机号</text>
-        <input v-model.trim="phone" class="input" type="number" placeholder="请输入医生账号手机号" />
+        <text class="form-label">医师账号</text>
+        <input v-model.trim="phone" class="input" type="number" placeholder="请输入手机号" />
       </view>
       <view class="form-field">
-        <text class="form-label">密码</text>
-        <input v-model="password" class="input" password placeholder="请输入密码" />
+        <text class="form-label">验证密码</text>
+        <input v-model="password" class="input" password placeholder="请输入通行密码" />
       </view>
-      <button class="btn-primary" :loading="userStore.isLoggingIn" @click="submit">登录医生端</button>
-      <text v-if="error" class="login-error">{{ error }}</text>
+      
+      <button class="btn-primary login-btn" :loading="userStore.isLoggingIn" @click="submit">
+        登 录
+      </button>
+      
+      <view v-if="error" class="error-msg">
+        <text class="icon">!</text> {{ error }}
+      </view>
+    </view>
+    
+    <view class="footer-info">
+      <text>门店协作 · 安全合规</text>
     </view>
   </view>
 </template>
@@ -47,14 +52,14 @@ onShow(async () => {
 async function submit() {
   error.value = "";
   if (!phone.value || !password.value) {
-    error.value = "请填写手机号和密码";
+    error.value = "信息填写不完整";
     return;
   }
   try {
     await userStore.login(phone.value, password.value);
     uni.switchTab({ url: "/pages/workbench/index" });
   } catch (e: any) {
-    error.value = e.message || "登录失败";
+    error.value = e.message || "身份验证失败";
   }
 }
 </script>
@@ -62,82 +67,77 @@ async function submit() {
 <style lang="scss" scoped>
 .login-page {
   min-height: 100vh;
-  padding: 92rpx 32rpx 48rpx;
-  background:
-    radial-gradient(circle at 12% 8%, rgba(15, 118, 110, 0.16), transparent 32%),
-    linear-gradient(180deg, #eef9f6 0%, #f6f8fb 48%, #ffffff 100%);
-}
-
-.login-hero {
+  padding: 120rpx 40rpx;
+  background-color: #f1f5f9;
+  background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+  background-size: 40rpx 40rpx;
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 24rpx;
-  margin-bottom: 52rpx;
+  flex-direction: column;
 }
 
-.login-kicker,
-.login-title,
-.login-sub {
-  display: block;
+.login-header {
+  margin-bottom: 60rpx;
 }
 
-.login-kicker {
+.brand-text {
   color: #0f766e;
-  font-size: 22rpx;
-  font-weight: 900;
-  letter-spacing: 0;
-}
-
-.login-title {
-  margin-top: 12rpx;
-  color: #17202a;
-  font-size: 52rpx;
-  font-weight: 900;
-  line-height: 1.08;
-}
-
-.login-sub {
-  max-width: 430rpx;
-  margin-top: 16rpx;
-  color: #697586;
-  font-size: 26rpx;
-}
-
-.hero-badge {
-  min-width: 150rpx;
-  border: 1rpx solid rgba(15, 118, 110, 0.14);
-  border-radius: 28rpx;
-  background: rgba(255, 255, 255, 0.78);
-  padding: 22rpx;
-  box-shadow: 0 16rpx 36rpx rgba(16, 24, 40, 0.08);
-}
-
-.hero-badge text,
-.hero-badge strong {
-  display: block;
-}
-
-.hero-badge text {
-  color: #697586;
-  font-size: 22rpx;
-}
-
-.hero-badge strong {
-  margin-top: 4rpx;
-  color: #0f766e;
-  font-size: 26rpx;
-}
-
-.login-card {
-  padding: 32rpx;
-}
-
-.login-error {
-  display: block;
-  margin-top: 18rpx;
-  color: #dc2626;
   font-size: 24rpx;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 2rpx;
+  margin-bottom: 8rpx;
+  display: block;
+}
+
+.system-title {
+  color: #1e293b;
+  font-size: 56rpx;
+  font-weight: 800;
+  display: block;
+  margin-bottom: 12rpx;
+}
+
+.system-subtitle {
+  color: #64748b;
+  font-size: 28rpx;
+}
+
+.login-panel {
+  padding: 40rpx;
+  background: #ffffff;
+  border-top: 8rpx solid #0f766e;
+}
+
+.panel-title {
+  font-size: 36rpx;
+  font-weight: 700;
+  margin-bottom: 40rpx;
+  color: #1e293b;
+}
+
+.login-btn {
+  margin-top: 20rpx;
+  height: 88rpx;
+  font-size: 32rpx;
+}
+
+.error-msg {
+  margin-top: 24rpx;
+  padding: 16rpx;
+  background: #fef2f2;
+  border: 1rpx solid #f87171;
+  border-radius: 8rpx;
+  color: #dc2626;
+  font-size: 26rpx;
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.footer-info {
+  margin-top: auto;
   text-align: center;
+  color: #94a3b8;
+  font-size: 24rpx;
 }
 </style>

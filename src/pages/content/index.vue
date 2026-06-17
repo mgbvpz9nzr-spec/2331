@@ -2,28 +2,36 @@
   <view class="page">
     <view class="topbar">
       <view>
-        <text class="topbar__title">模板运营</text>
-        <text class="topbar__sub">健康科普、营销推送、活动内容</text>
+        <text class="topbar__title">规范文书库</text>
+        <text class="topbar__sub">临床科普宣教与合规宣发材料</text>
       </view>
-      <text class="pill">{{ templates.length }} 模板</text>
     </view>
 
-    <view class="content-tabs">
-      <button :class="['content-tab', tab === 'marketing' ? 'content-tab--active' : '']" @click="tab = 'marketing'">营销推送</button>
-      <button :class="['content-tab', tab === 'articles' ? 'content-tab--active' : '']" @click="tab = 'articles'">健康科普</button>
-      <button :class="['content-tab', tab === 'own' ? 'content-tab--active' : '']" @click="tab = 'own'">已采用</button>
+    <!-- 严谨分类 -->
+    <view class="doc-tabs card">
+      <view :class="['dt-item', tab === 'marketing' ? 'active' : '']" @click="tab = 'marketing'">院内宣发</view>
+      <view :class="['dt-item', tab === 'articles' ? 'active' : '']" @click="tab = 'articles'">患教科普</view>
+      <view :class="['dt-item', tab === 'own' ? 'active' : '']" @click="tab = 'own'">已启用档案</view>
     </view>
 
-    <view class="template-list">
-      <view v-for="item in visibleItems" :key="item.id" class="template-card card">
-        <view>
-          <text class="template-title">{{ item.title }}</text>
-          <text class="muted">{{ item.subtitle || item.type || item.status || "模板内容" }}</text>
+    <view class="doc-list">
+      <view v-for="item in visibleItems" :key="item.id" class="doc-card card">
+        <view class="dc-head">
+          <text class="dc-title">{{ item.title }}</text>
+          <text class="pill pill--blue">{{ item.type || item.status || "规范文书" }}</text>
         </view>
-        <text class="template-body">{{ item.introText || item.bodyText || item.summary || "可在网页端查看完整内容" }}</text>
-        <button v-if="tab === 'marketing'" class="btn-secondary" @click="adopt(item.id)">采用模板</button>
+        
+        <view class="dc-body">
+          <text class="dc-subtitle">类目: {{ item.subtitle || "默认通用" }}</text>
+          <text class="dc-content">{{ item.introText || item.bodyText || item.summary || "[内容正文由于加密或格式原因不在前台显示，请查阅源文件]" }}</text>
+        </view>
+        
+        <view class="dc-action" v-if="tab === 'marketing'">
+          <button class="btn-primary btn-sm" @click="adopt(item.id)">+ 下发启用该模板</button>
+        </view>
       </view>
-      <view v-if="!visibleItems.length" class="empty card">暂无内容</view>
+      
+      <view v-if="!visibleItems.length" class="empty-state card">暂无收录文书</view>
     </view>
   </view>
 </template>
@@ -60,62 +68,101 @@ async function load() {
 
 async function adopt(id: string) {
   await adoptMarketingPost(id);
-  uni.showToast({ title: "已采用", icon: "success" });
+  uni.showToast({ title: "已加入个人启用库", icon: "success" });
   await load();
 }
 </script>
 
 <style lang="scss" scoped>
-.content-tabs {
+.doc-tabs {
   display: flex;
-  gap: 12rpx;
-  margin-bottom: 22rpx;
+  background: #f1f5f9;
+  padding: 8rpx;
+  gap: 8rpx;
+  margin-bottom: 24rpx;
 }
 
-.content-tab {
+.dt-item {
   flex: 1;
-  min-height: 72rpx;
+  text-align: center;
+  padding: 16rpx 0;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #64748b;
+  border-radius: 8rpx;
+}
+
+.dt-item.active {
   background: #fff;
-  color: #697586;
-  font-size: 24rpx;
-  font-weight: 900;
+  color: #0f766e;
+  box-shadow: 0 2rpx 8rpx rgba(0,0,0,0.05);
 }
 
-.content-tab--active {
-  background: #0f766e;
-  color: #fff;
-}
-
-.template-list {
-  display: grid;
-  gap: 18rpx;
-}
-
-.template-card {
-  display: grid;
+.doc-list {
+  display: flex;
+  flex-direction: column;
   gap: 16rpx;
-  padding: 26rpx;
 }
 
-.template-title {
+.doc-card {
+  padding: 30rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.dc-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  border-bottom: 1rpx solid #e2e8f0;
+  padding-bottom: 16rpx;
+}
+
+.dc-title {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #1e293b;
+  max-width: 75%;
+}
+
+.dc-body {
+  background: #f8fafc;
+  padding: 20rpx;
+  border-radius: 8rpx;
+}
+
+.dc-subtitle {
+  font-size: 24rpx;
+  color: #64748b;
+  font-weight: 600;
   display: block;
-  color: #17202a;
-  font-size: 30rpx;
-  font-weight: 900;
+  margin-bottom: 8rpx;
 }
 
-.template-body {
+.dc-content {
+  font-size: 26rpx;
+  color: #475569;
+  line-height: 1.6;
   display: -webkit-box;
-  overflow: hidden;
-  color: #344054;
-  font-size: 25rpx;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
+  overflow: hidden;
 }
 
-.empty {
-  padding: 46rpx;
-  color: #697586;
+.dc-action {
+  margin-top: 8rpx;
+}
+
+.btn-sm {
+  height: 64rpx;
+  font-size: 26rpx;
+}
+
+.empty-state {
+  padding: 60rpx;
   text-align: center;
+  color: #94a3b8;
+  font-size: 28rpx;
 }
 </style>
